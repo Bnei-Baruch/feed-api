@@ -75,6 +75,11 @@ func SplitContentItems(contentItems []ContentItem, numLists int) [][]ContentItem
 }
 
 func (suggester *RoundRobinSuggester) More(request MoreRequest) ([]ContentItem, error) {
+	// Each suggester gets only its part of the current feed: skip the rest too, or its next items may all be ones
+	// another suggester already showed, and the feed ends early.
+	for _, ci := range request.CurrentFeed {
+		request.Options.SkipUids = append(request.Options.SkipUids, ci.UID)
+	}
 	allItems := [][]ContentItem(nil)
 	currentFeeds := SplitContentItems(request.CurrentFeed, len(suggester.Suggesters))
 	maxLength := 0

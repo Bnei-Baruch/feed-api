@@ -409,26 +409,52 @@ func TestFeedMobileNamespacesAndPaging(t *testing.T) {
 		for _, languages := range [][]string{{"he"}, {"ru"}, {"en"}} {
 			name := fmt.Sprintf("ns=%s/%s", ns, languages[0])
 			t.Run(name, func(t *testing.T) {
-				feed := []core.ContentItem(nil)
-				seen := map[string]bool{}
-				for page := 0; page < 2; page++ {
-					resp := MoreResponse{}
-					req := map[string]interface{}{"namespace": ns, "more_items": 10, "current_feed": feed, "options": map[string]interface{}{"languages": languages}}
-					if code := post(t, "/feed", req, &resp); code != http.StatusOK {
-						t.Fatalf("page %d: status %d", page, code)
-					}
-					if len(resp.Feed) == 0 {
-						t.Fatalf("page %d: empty", page)
-					}
-					for i, ci := range resp.Feed {
-						if ci.FeedOrder != int64(len(feed)+i) {
-							t.Errorf("page %d: item %d feed_order %d", page, i, ci.FeedOrder)
+				// Page until the feed ends: its sources run out on different pages, and the page size must not change
+				// what the feed holds.
+				total := map[int]int{}
+				for _, size := range []int{1, 10} {
+					feed := []core.ContentItem(nil)
+					seen := map[string]bool{}
+					for page := 0; page < 40; page++ {
+						resp := MoreResponse{}
+						req := map[string]interface{}{"namespace": ns, "more_items": size, "current_feed": feed, "options": map[string]interface{}{"languages": languages}}
+						if code := post(t, "/feed", req, &resp); code != http.StatusOK {
+							t.Fatalf("size %d page %d: status %d", size, page, code)
 						}
+						if len(resp.Feed) == 0 {
+							break
+						}
+						for i, ci := range resp.Feed {
+							if ci.FeedOrder != int64(len(feed)+i) {
+								t.Errorf("size %d page %d: item %d feed_order %d", size, page, i, ci.FeedOrder)
+							}
+						}
+						checkItems(t, fmt.Sprintf("size %d page %d", size, page), resp.Feed, languages, seen)
+						feed = append(feed, resp.Feed...)
 					}
-					checkItems(t, fmt.Sprintf("page %d", page), resp.Feed, languages, seen)
-					feed = append(feed, resp.Feed...)
+					total[size] = len(feed)
+				}
+				if total[1] < 10 || total[1] != total[10] {
+					t.Errorf("feed has %d items with pages of 1, %d with pages of 10", total[1], total[10])
 				}
 			})
+		}
+	}
+}
+
+// Clients may send back items with no or a wrong original_order: they only count as seen, never a 500.
+func TestFeedBadOriginalOrder(t *testing.T) {
+	feed := []map[string]interface{}{{"uid": "lesson12"}, {"uid": "lesson21", "original_order": []int64{-1}}, {"uid": "chaptr11", "original_order": []int64{99, 99}}}
+	for _, ns := range []string{"", "kmedia-app-1", "kmedia-app-1.31", "kmedia-app-1.4", "kmedia-app-1.84"} {
+		req := map[string]interface{}{"namespace": ns, "more_items": 10, "current_feed": feed, "options": map[string]interface{}{"languages": []string{"he"}}}
+		resp := MoreResponse{}
+		if code := post(t, "/feed", req, &resp); code != http.StatusOK {
+			t.Errorf("ns=%s: status %d", ns, code)
+		}
+		for _, ci := range resp.Feed {
+			if ci.UID == "lesson12" || ci.UID == "lesson21" || ci.UID == "chaptr11" {
+				t.Errorf("ns=%s: %s shown again", ns, ci.UID)
+			}
 		}
 	}
 }
