@@ -482,19 +482,29 @@ func TestRecommendAfterCollectionDelete(t *testing.T) {
 	}
 }
 
-// Request values are data, never SQL: a quote in the recommended uid or a skip uid must not break the query of any
-// suggester that reads them.
+// Request values are data, never SQL: a quote in the recommended uid, a skip uid or a filter arg must not
+// break the query of any suggester that reads them.
 func TestRecommendQuotesInRequest(t *testing.T) {
+	specs := []map[string]interface{}{
+		{"name": "NewContentUnitsSuggester", "order_selector": 1, "filters": []map[string]interface{}{
+			{"filter_selector": 2, "args": []string{"t'"}}, {"filter_selector": 3, "args": []string{"s'"}}, {"filter_selector": 4, "args": []string{"c'"}},
+			{"filter_selector": 5}, {"filter_selector": 6}, {"filter_selector": 7}}},
+		{"name": "NewCollectionsSuggester", "filters": []map[string]interface{}{{"filter_selector": 4, "args": []string{"c'"}}, {"filter_selector": 7}}},
+		{"name": "RandomContentTypesSuggester", "args": []string{"LESSON_PART"}, "second_args": []string{"t'"}},
+	}
 	for _, name := range []string{"Default", "LastClipsSameTagSuggester", "LastClipsSuggester", "LastCollectionSameSourceSuggester",
 		"LastCongressSameTagSuggester", "LastContentUnitsSameCollectionSuggester", "LastContentUnitsSuggester",
 		"LastLessonsSameTagSuggester", "LastLessonsSuggester", "LastProgramsSameTagSuggester", "LastProgramsSuggester",
 		"NextContentUnitsSameSourceSuggester", "PrevContentUnitsSameCollectionSuggester", "PrevContentUnitsSameSourceSuggester",
 		"RandomContentUnitsSameSourceSuggester", "ContentUnitCollectionSuggester", "NewContentUnitsSuggester", "NewCollectionsSuggester"} {
-		t.Run(name, func(t *testing.T) {
-			spec := map[string]interface{}{"name": name}
-			if strings.HasSuffix(name, "SameSourceSuggester") && !strings.HasPrefix(name, "Random") { // These take content types.
-				spec["args"] = []string{"LESSON_PART"}
-			}
+		spec := map[string]interface{}{"name": name}
+		if strings.HasSuffix(name, "SameSourceSuggester") && !strings.HasPrefix(name, "Random") { // These take content types.
+			spec["args"] = []string{"LESSON_PART"}
+		}
+		specs = append(specs, spec)
+	}
+	for _, spec := range specs {
+		t.Run(spec["name"].(string), func(t *testing.T) {
 			options := map[string]interface{}{"recommend": map[string]interface{}{"uid": "x'"}, "skip_uids": []string{"y'"}, "languages": []string{"he"}, "specs": []interface{}{spec}}
 			if code := post(t, "/recommend", map[string]interface{}{"more_items": 12, "options": options}, &MoreResponse{}); code != http.StatusOK {
 				t.Fatalf("status %d", code)
