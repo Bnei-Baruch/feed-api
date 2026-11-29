@@ -447,8 +447,14 @@ func TestFeedBadOriginalOrder(t *testing.T) {
 	feed := []map[string]interface{}{{"uid": "lesson12"}, {"uid": "lesson21", "original_order": []int64{-1}}, {"uid": "chaptr11", "original_order": []int64{99, 99}}}
 	for _, ns := range []string{"", "kmedia-app-1", "kmedia-app-1.31", "kmedia-app-1.4", "kmedia-app-1.84"} {
 		req := map[string]interface{}{"namespace": ns, "more_items": 10, "current_feed": feed, "options": map[string]interface{}{"languages": []string{"he"}}}
-		if code := post(t, "/feed", req, nil); code != http.StatusOK {
+		resp := MoreResponse{}
+		if code := post(t, "/feed", req, &resp); code != http.StatusOK {
 			t.Errorf("ns=%s: status %d", ns, code)
+		}
+		for _, ci := range resp.Feed {
+			if ci.UID == "lesson12" || ci.UID == "lesson21" || ci.UID == "chaptr11" {
+				t.Errorf("ns=%s: %s shown again", ns, ci.UID)
+			}
 		}
 	}
 }
