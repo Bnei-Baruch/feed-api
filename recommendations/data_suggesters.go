@@ -239,7 +239,8 @@ func (s *DataContentUnitsSuggester) More(request core.MoreRequest) ([]core.Conte
 				utils.FilterMap(uids, func(uid string) bool {
 					collectionsUids := dm.ContentUnitsCollectionsFilter.FilterValues([]string{uid})
 					for collectionUid, _ := range collectionsUids {
-						if utils.Int64InSlice(dm.CollectionsInfo.Data(collectionUid).(*data_models.CollectionInfo).TypeId, int64Args) {
+						// The two models refresh separately, a collection may be missing from CollectionsInfo.
+						if c, ok := dm.CollectionsInfo.Data(collectionUid).(*data_models.CollectionInfo); ok && utils.Int64InSlice(c.TypeId, int64Args) {
 							return true
 						}
 					}

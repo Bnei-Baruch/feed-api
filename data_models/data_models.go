@@ -488,9 +488,8 @@ func (model *MDBFilterModel) Refresh() error {
 
 	model.valuesMutex.Lock()
 	defer model.valuesMutex.Unlock()
-	for k, v := range tmp {
-		model.Values[k] = v
-	}
+	// Replace, not merge: a key that is gone from MDB (e.g. unit of a deleted collection) must be gone here too.
+	model.Values = tmp
 	model.prefiltered = make(map[string]map[string]bool)
 	if model.prefilterKeys != nil {
 		for _, pKeys := range model.prefilterKeys {
