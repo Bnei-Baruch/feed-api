@@ -60,7 +60,7 @@ type ContentUnitRecommendInfo struct {
 
 func LoadContentUnitRecommendInfo(uid string, suggesterContext core.SuggesterContext) (*ContentUnitRecommendInfo, error) {
 	if _, ok := suggesterContext.Cache["recommendInfo"]; !ok {
-		sqlStr := fmt.Sprintf(`
+		sqlStr := `
 			select
 				cu.type_id,
 				(coalesce(cu.properties->>'film_date', cu.properties->>'start_date', cu.created_at::text))::date as date,
@@ -86,11 +86,11 @@ func LoadContentUnitRecommendInfo(uid string, suggesterContext core.SuggesterCon
 			on
 				s.id = cus.source_id
 			where
-				cu.uid = '%s'
+				cu.uid = $1
 			group by
 				cu.type_id, date, cu.created_at;
-		`, uid)
-		rows, err := queries.Raw(sqlStr).Query(suggesterContext.DB)
+		`
+		rows, err := queries.Raw(sqlStr, uid).Query(suggesterContext.DB)
 		if err != nil {
 			return nil, err
 		}

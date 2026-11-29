@@ -481,3 +481,19 @@ func TestRecommendAfterCollectionDelete(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 }
+
+// Request values are data, never SQL: a quote in the recommended uid or a skip uid must not change the query.
+func TestRecommendQuotesInRequest(t *testing.T) {
+	const evil = "zz' or '1'='1"
+	for name, options := range map[string]map[string]interface{}{
+		"recommend uid": {"recommend": map[string]interface{}{"uid": evil}, "specs": []interface{}{map[string]interface{}{"name": "Default"}}},
+		"skip uids":     {"recommend": map[string]interface{}{"uid": "lesson11"}, "skip_uids": []string{evil}, "specs": []interface{}{map[string]interface{}{"name": "LastClipsSuggester"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			options["languages"] = []string{"he"}
+			if code := post(t, "/recommend", map[string]interface{}{"more_items": 12, "options": options}, &MoreResponse{}); code != http.StatusOK {
+				t.Fatalf("status %d", code)
+			}
+		})
+	}
+}
