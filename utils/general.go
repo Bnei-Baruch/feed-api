@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lib/pq"
 	log "github.com/sirupsen/logrus"
 	"github.com/volatiletech/null/v8"
 )
@@ -193,7 +194,7 @@ func InClause(prefix string, list []string) string {
 	if len(list) > 0 {
 		quoted := []string(nil)
 		for _, uid := range list {
-			quoted = append(quoted, fmt.Sprintf("'%s'", uid))
+			quoted = append(quoted, pq.QuoteLiteral(uid))
 		}
 		inClause = fmt.Sprintf("%s (%s)", prefix, strings.Join(quoted, ","))
 	}

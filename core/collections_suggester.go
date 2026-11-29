@@ -131,14 +131,7 @@ func (suggester *CollectionSuggester) More(request MoreRequest) ([]ContentItem, 
 }
 
 func (suggester *CollectionSuggester) fetchCollection(currentLessonUIDs []string, moreItems int, languages []string) ([]ContentItem, error) {
-	uidsQuery := ""
-	if len(currentLessonUIDs) > 0 {
-		quoted := []string(nil)
-		for _, uid := range currentLessonUIDs {
-			quoted = append(quoted, fmt.Sprintf("'%s'", uid))
-		}
-		uidsQuery = fmt.Sprintf("and c.uid not in (%s)", strings.Join(quoted, ","))
-	}
+	uidsQuery := utils.InClause("and c.uid not in", currentLessonUIDs)
 	query := fmt.Sprintf(`
 		select
 			c.uid, MAX((coalesce(cu.properties->>'film_date', cu.properties->>'start_date', cu.created_at::text))::date) as date, MAX(cu.created_at) as last_created_at
