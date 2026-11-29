@@ -462,6 +462,11 @@ func TestRecommendAfterCollectionDelete(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	defer func() {
+		exec(`DELETE FROM collections_content_units WHERE collection_id = (SELECT id FROM collections WHERE uid = 'delcol01');
+			DELETE FROM collections WHERE uid = 'delcol01'; DELETE FROM files WHERE uid = 'delfil01'; DELETE FROM content_units WHERE uid = 'delunt01'`)
+		refreshAll()
+	}()
 	exec(`INSERT INTO collections (uid, type_id, published, properties) VALUES ('delcol01', (SELECT id FROM content_types WHERE name = 'VIDEO_PROGRAM'), true, '{"default_language": "he"}');
 		INSERT INTO content_units (uid, type_id, published, secure, properties) VALUES ('delunt01', (SELECT id FROM content_types WHERE name = 'VIDEO_PROGRAM_CHAPTER'), true, 0, jsonb_build_object('film_date', now()::date::text, 'original_language', 'he'));
 		INSERT INTO collections_content_units (collection_id, content_unit_id, name, position) SELECT c.id, cu.id, '1', 1 FROM collections c, content_units cu WHERE c.uid = 'delcol01' AND cu.uid = 'delunt01';
@@ -471,10 +476,6 @@ func TestRecommendAfterCollectionDelete(t *testing.T) {
 	exec(`DELETE FROM collections_content_units WHERE collection_id = (SELECT id FROM collections WHERE uid = 'delcol01');
 		DELETE FROM collections WHERE uid = 'delcol01'`)
 	refreshAll()
-	defer func() {
-		exec(`DELETE FROM files WHERE uid = 'delfil01'; DELETE FROM content_units WHERE uid = 'delunt01'`)
-		refreshAll()
-	}()
 	c := cases(t)[0]
 	if code := post(t, "/recommend", recommendRequest(c, siteSpecs(c, "new"), []string{"he"}, nil), &MoreResponse{}); code != http.StatusOK {
 		t.Fatalf("status %d", code)
