@@ -69,7 +69,7 @@ func (suggester *CompletionSuggester) More(request MoreRequest) ([]ContentItem, 
 		// Skip uids from other suggesters from previous requests (e.g., from current feed)
 		request.Options.SkipUids = append(request.Options.SkipUids, request.CurrentFeed[i].UID)
 	}
-	for _, ci := range KeepOrdered(request.CurrentFeed, 0, len(suggester.suggesters)) {
+	for _, ci := range keepOrdered(request.CurrentFeed, 0, len(suggester.suggesters)) {
 		order := ci.OriginalOrder[0]
 		ci.OriginalOrder = ci.OriginalOrder[1:]
 		allItems[order] = append(allItems[order], ci)

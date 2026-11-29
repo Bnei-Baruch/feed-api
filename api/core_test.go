@@ -409,28 +409,33 @@ func TestFeedMobileNamespacesAndPaging(t *testing.T) {
 		for _, languages := range [][]string{{"he"}, {"ru"}, {"en"}} {
 			name := fmt.Sprintf("ns=%s/%s", ns, languages[0])
 			t.Run(name, func(t *testing.T) {
-				feed := []core.ContentItem(nil)
-				seen := map[string]bool{}
-				// Small pages until the feed ends: its sources run out on different pages.
-				for page := 0; page < 10; page++ {
-					resp := MoreResponse{}
-					req := map[string]interface{}{"namespace": ns, "more_items": 3, "current_feed": feed, "options": map[string]interface{}{"languages": languages}}
-					if code := post(t, "/feed", req, &resp); code != http.StatusOK {
-						t.Fatalf("page %d: status %d", page, code)
-					}
-					if len(resp.Feed) == 0 {
-						if page < 2 {
-							t.Fatalf("page %d: empty", page)
+				// Page until the feed ends: its sources run out on different pages, and the page size must not change
+				// what the feed holds.
+				total := map[int]int{}
+				for _, size := range []int{1, 10} {
+					feed := []core.ContentItem(nil)
+					seen := map[string]bool{}
+					for page := 0; page < 40; page++ {
+						resp := MoreResponse{}
+						req := map[string]interface{}{"namespace": ns, "more_items": size, "current_feed": feed, "options": map[string]interface{}{"languages": languages}}
+						if code := post(t, "/feed", req, &resp); code != http.StatusOK {
+							t.Fatalf("size %d page %d: status %d", size, page, code)
 						}
-						break
-					}
-					for i, ci := range resp.Feed {
-						if ci.FeedOrder != int64(len(feed)+i) {
-							t.Errorf("page %d: item %d feed_order %d", page, i, ci.FeedOrder)
+						if len(resp.Feed) == 0 {
+							break
 						}
+						for i, ci := range resp.Feed {
+							if ci.FeedOrder != int64(len(feed)+i) {
+								t.Errorf("size %d page %d: item %d feed_order %d", size, page, i, ci.FeedOrder)
+							}
+						}
+						checkItems(t, fmt.Sprintf("size %d page %d", size, page), resp.Feed, languages, seen)
+						feed = append(feed, resp.Feed...)
 					}
-					checkItems(t, fmt.Sprintf("page %d", page), resp.Feed, languages, seen)
-					feed = append(feed, resp.Feed...)
+					total[size] = len(feed)
+				}
+				if total[1] < 10 || total[1] != total[10] {
+					t.Errorf("feed has %d items with pages of 1, %d with pages of 10", total[1], total[10])
 				}
 			})
 		}

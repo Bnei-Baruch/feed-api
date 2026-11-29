@@ -74,20 +74,12 @@ func SplitContentItems(contentItems []ContentItem, numLists int) [][]ContentItem
 	return currentFeeds
 }
 
-// KeepOrdered keeps the current feed items with a valid order for this suggester: OriginalOrder[at] in [0, n).
-// Others can reach it: RoundRobinSuggester splits the current feed by position, not by origin, and clients may
-// send items without an order.
-func KeepOrdered(items []ContentItem, at, n int) []ContentItem {
-	ret := []ContentItem(nil)
-	for _, ci := range items {
-		if len(ci.OriginalOrder) > at && ci.OriginalOrder[at] >= 0 && ci.OriginalOrder[at] < int64(n) {
-			ret = append(ret, ci)
-		}
-	}
-	return ret
-}
-
 func (suggester *RoundRobinSuggester) More(request MoreRequest) ([]ContentItem, error) {
+	// Each suggester gets only its part of the current feed: skip the rest too, or its next items may all be ones
+	// another suggester already showed, and the feed ends early.
+	for _, ci := range request.CurrentFeed {
+		request.Options.SkipUids = append(request.Options.SkipUids, ci.UID)
+	}
 	allItems := [][]ContentItem(nil)
 	currentFeeds := SplitContentItems(request.CurrentFeed, len(suggester.Suggesters))
 	maxLength := 0

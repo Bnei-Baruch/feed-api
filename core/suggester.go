@@ -166,3 +166,16 @@ func CurrentFeedsToUidsString(currentFeed []ContentItem) string {
 	}
 	return strings.Join(parts, ",")
 }
+
+// keepOrdered keeps the current feed items with a valid order for this suggester: OriginalOrder[at] in [0, n).
+// Others can reach it: RoundRobinSuggester splits the current feed by position, not by origin, and clients may
+// send items without an order.
+func keepOrdered(items []ContentItem, at, n int) []ContentItem {
+	ret := []ContentItem(nil)
+	for _, ci := range items {
+		if len(ci.OriginalOrder) > at && ci.OriginalOrder[at] >= 0 && ci.OriginalOrder[at] < int64(n) {
+			ret = append(ret, ci)
+		}
+	}
+	return ret
+}
