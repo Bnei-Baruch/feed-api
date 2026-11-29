@@ -65,13 +65,13 @@ func (s *ContentTypeSuggester) More(request core.MoreRequest) ([]core.ContentIte
 	if request.Options.Recommend.Uid == "" {
 		return []core.ContentItem(nil), nil
 	}
-	rows, err := queries.Raw(fmt.Sprintf(`
+	rows, err := queries.Raw(`
 		select cu.type_id
 		from
 		  content_units as cu
 		where
-		  cu.uid = '%s'
-	`, request.Options.Recommend.Uid)).Query(s.db)
+		  cu.uid = $1
+	`, request.Options.Recommend.Uid).Query(s.db)
 	if err != nil {
 		return nil, err
 	}

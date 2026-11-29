@@ -482,15 +482,31 @@ func TestRecommendAfterCollectionDelete(t *testing.T) {
 	}
 }
 
-// Request values are data, never SQL: a quote in the recommended uid or a skip uid must not change the query.
+// Request values are data, never SQL: a quote in the recommended uid, a skip uid or a filter arg must not
+// break the query of any suggester that reads them.
 func TestRecommendQuotesInRequest(t *testing.T) {
-	const evil = "zz' or '1'='1"
-	for name, options := range map[string]map[string]interface{}{
-		"recommend uid": {"recommend": map[string]interface{}{"uid": evil}, "specs": []interface{}{map[string]interface{}{"name": "Default"}}},
-		"skip uids":     {"recommend": map[string]interface{}{"uid": "lesson11"}, "skip_uids": []string{evil}, "specs": []interface{}{map[string]interface{}{"name": "LastClipsSuggester"}}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			options["languages"] = []string{"he"}
+	specs := []map[string]interface{}{
+		{"name": "Default"}, {"name": "LastClipsSameTagSuggester"}, {"name": "LastClipsSuggester"},
+		{"name": "LastCongressSameTagSuggester"}, {"name": "LastContentUnitsSameCollectionSuggester"}, {"name": "LastContentUnitsSuggester"},
+		{"name": "LastLessonsSameTagSuggester"}, {"name": "LastLessonsSuggester"}, {"name": "LastProgramsSameTagSuggester"},
+		{"name": "LastProgramsSuggester"}, {"name": "PrevContentUnitsSameCollectionSuggester"}, {"name": "RandomContentUnitsSameSourceSuggester"},
+		{"name": "ContentUnitCollectionSuggester"}, {"name": "NewContentUnitsSuggester"}, {"name": "NewCollectionsSuggester"},
+		{"name": "DataCollectionsSuggester"}, {"name": "CollectionSuggester", "args": []string{"LESSONS_SERIES"}},
+		{"name": "LastCollectionSameSourceSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "NextContentUnitsSameSourceSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "PrevContentUnitsSameSourceSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "ContentUnitsSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "ContentTypesSameTagSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "ContentTypeSuggester", "args": []string{"*"}, "specs": []interface{}{map[string]interface{}{"name": "LastLessonsSuggester"}}},
+		{"name": "RandomContentTypesSuggester", "args": []string{"LESSON_PART"}, "second_args": []string{"t'"}},
+		{"name": "NewContentUnitsSuggester", "order_selector": 1, "filters": []map[string]interface{}{
+			{"filter_selector": 2, "args": []string{"t'"}}, {"filter_selector": 3, "args": []string{"s'"}}, {"filter_selector": 4, "args": []string{"c'"}},
+			{"filter_selector": 5}, {"filter_selector": 6}, {"filter_selector": 7}}},
+		{"name": "NewCollectionsSuggester", "filters": []map[string]interface{}{{"filter_selector": 4, "args": []string{"c'"}}, {"filter_selector": 7}}},
+	}
+	for _, spec := range specs {
+		t.Run(spec["name"].(string), func(t *testing.T) {
+			options := map[string]interface{}{"recommend": map[string]interface{}{"uid": "x'"}, "skip_uids": []string{"y'"}, "languages": []string{"he"}, "specs": []interface{}{spec}}
 			if code := post(t, "/recommend", map[string]interface{}{"more_items": 12, "options": options}, &MoreResponse{}); code != http.StatusOK {
 				t.Fatalf("status %d", code)
 			}
