@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/lib/pq"
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 
@@ -195,7 +196,7 @@ func LastContentUnitsSameCollectionGenSql(request core.MoreRequest) string {
         collections_content_units as ccu,
         (select ccu.collection_id as collection_id
          from content_units as cu, collections_content_units as ccu
-         where cu.id = ccu.content_unit_id and cu.uid = '%s') as d
+         where cu.id = ccu.content_unit_id and cu.uid = %s) as d
       where
         cu.secure = 0 AND cu.published IS TRUE and
         c.id = d.collection_id and
@@ -206,7 +207,7 @@ func LastContentUnitsSameCollectionGenSql(request core.MoreRequest) string {
       limit %d;
     `,
 		DATE_FIELD,
-		request.Options.Recommend.Uid,
+		pq.QuoteLiteral(request.Options.Recommend.Uid),
 		utils.InClause("and cu.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 		fmt.Sprintf(FILTER_LESSON_PREP, mdb.CONTENT_TYPE_REGISTRY.ByName[consts.CT_LESSON_PART].ID),
 		core.FilterByLanguageSql(request.Options.Languages),
@@ -258,7 +259,7 @@ func NextContentUnitsSameSourceGenSql(contentTypes []string) GenerateSqlFunc {
 					content_units_sources as cus,
 					(select cus.source_id as source_id, cu.created_at, %s as date
 					 from content_units as cu, content_units_sources as cus
-					 where cu.uid = '%s' and cus.content_unit_id = cu.id) as d
+					 where cu.uid = %s and cus.content_unit_id = cu.id) as d
 				where
 					cu.secure = 0 AND cu.published IS TRUE and
 					cu.id = cus.content_unit_id and
@@ -270,7 +271,7 @@ func NextContentUnitsSameSourceGenSql(contentTypes []string) GenerateSqlFunc {
 			`,
 			DATE_FIELD,
 			DATE_FIELD,
-			request.Options.Recommend.Uid,
+			pq.QuoteLiteral(request.Options.Recommend.Uid),
 			utils.InClause("and cu.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 			utils.InClause("and cu.type_id in", core.ContentTypesToContentIds(contentTypes)),
 			fmt.Sprintf(FILTER_LESSON_PREP, mdb.CONTENT_TYPE_REGISTRY.ByName[consts.CT_LESSON_PART].ID),
@@ -324,7 +325,7 @@ func PrevContentUnitsSameSourceGenSql(contentTypes []string) GenerateSqlFunc {
 					content_units_sources as cus,
 					(select cus.source_id as source_id, cu.created_at, %s as date
 					 from content_units as cu, content_units_sources as cus
-					 where cu.uid = '%s' and cus.content_unit_id = cu.id) as d
+					 where cu.uid = %s and cus.content_unit_id = cu.id) as d
 				where
 					cu.secure = 0 AND cu.published IS TRUE and
 					cu.id = cus.content_unit_id and
@@ -336,7 +337,7 @@ func PrevContentUnitsSameSourceGenSql(contentTypes []string) GenerateSqlFunc {
 			`,
 			DATE_FIELD,
 			DATE_FIELD,
-			request.Options.Recommend.Uid,
+			pq.QuoteLiteral(request.Options.Recommend.Uid),
 			utils.InClause("and cu.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 			utils.InClause("and cu.type_id in", core.ContentTypesToContentIds(contentTypes)),
 			fmt.Sprintf(FILTER_LESSON_PREP, mdb.CONTENT_TYPE_REGISTRY.ByName[consts.CT_LESSON_PART].ID),
@@ -384,7 +385,7 @@ func PrevContentUnitsSameCollectionGenSql(request core.MoreRequest) string {
 				collections_content_units as ccu,
 				(select ccu.collection_id as collection_id, cu.created_at, %s as date
 				 from content_units as cu, collections_content_units as ccu
-				 where cu.id = ccu.content_unit_id and cu.uid = '%s') as d
+				 where cu.id = ccu.content_unit_id and cu.uid = %s) as d
 			where
 				cu.secure = 0 AND cu.published IS TRUE and
 				c.id = d.collection_id and
@@ -397,7 +398,7 @@ func PrevContentUnitsSameCollectionGenSql(request core.MoreRequest) string {
 		`,
 		DATE_FIELD,
 		DATE_FIELD,
-		request.Options.Recommend.Uid,
+		pq.QuoteLiteral(request.Options.Recommend.Uid),
 		utils.InClause("and cu.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 		fmt.Sprintf(FILTER_LESSON_PREP, mdb.CONTENT_TYPE_REGISTRY.ByName[consts.CT_LESSON_PART].ID),
 		core.FilterByLanguageSql(request.Options.Languages),
@@ -541,7 +542,7 @@ func ContentTypesSameTagGen(contentTypes []string, orderSelector core.OrderSelec
 					content_units_tags as cut,
 					(select t.id as tag_id, cu.created_at, %s as date
 					 from content_units as cu, content_units_tags as cut, tags as t
-					 where t.id = cut.tag_id and cut.content_unit_id = cu.id and cu.uid = '%s') as d
+					 where t.id = cut.tag_id and cut.content_unit_id = cu.id and cu.uid = %s) as d
 				where
 					cu.secure = 0 AND cu.published IS TRUE and
 					cu.id = cut.content_unit_id and
@@ -552,7 +553,7 @@ func ContentTypesSameTagGen(contentTypes []string, orderSelector core.OrderSelec
 			`,
 			DATE_FIELD,
 			DATE_FIELD,
-			request.Options.Recommend.Uid,
+			pq.QuoteLiteral(request.Options.Recommend.Uid),
 			orderSelectorWhere,
 			utils.InClause("and cu.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 			contentTypesSql,
@@ -615,7 +616,7 @@ func LastCollectionSameSource(contentTypes []string) GenerateSqlFunc {
 					%s
 				where
 					cu.secure = 0 AND cu.published IS TRUE and
-					cu.uid = '%s' and
+					cu.uid = %s and
 					cus.content_unit_id = cu.id and
 					cus.source_id = s.id and
 					s.uid = c.properties->>'source'
@@ -625,7 +626,7 @@ func LastCollectionSameSource(contentTypes []string) GenerateSqlFunc {
 			`,
 			COLLECTION_DATE_FIELD,
 			core.CollectionsByFirstUnitLanguagesTableSql(contentTypes, request.Options.Languages),
-			request.Options.Recommend.Uid,
+			pq.QuoteLiteral(request.Options.Recommend.Uid),
 			utils.InClause("and c.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 			utils.InClause("and c.type_id in", core.ContentTypesToContentIds(contentTypes)),
 			core.COLLECTIONS_BY_FIRST_CONTENT_UNIT_CLAUSE,
@@ -658,7 +659,7 @@ func LastCollectionContentTypesSameTag(contentTypes []string) GenerateSqlFunc {
 					collections_content_units ccu,
 					(select t.id as tag_id
 					 from content_units as cu, content_units_tags as cut, tags as t
-					 where t.id = cut.tag_id and cut.content_unit_id = cu.id and cu.uid = '%s') as d
+					 where t.id = cut.tag_id and cut.content_unit_id = cu.id and cu.uid = %s) as d
 				where
 					cu.secure = 0 AND cu.published IS TRUE and
 					cu.id = cut.content_unit_id and
@@ -670,7 +671,7 @@ func LastCollectionContentTypesSameTag(contentTypes []string) GenerateSqlFunc {
 				limit %d;
 			`,
 			DATE_FIELD,
-			request.Options.Recommend.Uid,
+			pq.QuoteLiteral(request.Options.Recommend.Uid),
 			utils.InClause("and cu.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 			utils.InClause("and c.type_id in", core.ContentTypesToContentIds(contentTypes)),
 			fmt.Sprintf(FILTER_LESSON_PREP, mdb.CONTENT_TYPE_REGISTRY.ByName[consts.CT_LESSON_PART].ID),
@@ -813,7 +814,7 @@ func RandomContentUnitsSameSourceGenSql(contentTypes []string, tagUids []string)
 					cus.source_id in (
 						select cus.source_id
 						from content_units as cu, content_units_sources as cus
-						where cu.uid = '%s' and cus.content_unit_id = cu.id
+						where cu.uid = %s and cus.content_unit_id = cu.id
 					)
 					%s %s %s %s %s %s
 				order by random()
@@ -821,7 +822,7 @@ func RandomContentUnitsSameSourceGenSql(contentTypes []string, tagUids []string)
 			`,
 			DATE_FIELD,
 			tagsFromSql,
-			request.Options.Recommend.Uid,
+			pq.QuoteLiteral(request.Options.Recommend.Uid),
 			utils.InClause("and cu.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 			contentTypesSql,
 			tagsWhereSql,
@@ -905,7 +906,7 @@ func ContentUnitCollectionGen(contentTypes []string) GenerateSqlFunc {
 					collections as c
 				where
 					cu.secure = 0 AND cu.published IS TRUE and
-					cu.uid = '%s' and
+					cu.uid = %s and
 					ccu.content_unit_id = cu.id and
 					c.id = ccu.collection_id
 					%s %s
@@ -913,7 +914,7 @@ func ContentUnitCollectionGen(contentTypes []string) GenerateSqlFunc {
 				limit %d;
 			`,
 			COLLECTION_DATE_FIELD,
-			request.Options.Recommend.Uid,
+			pq.QuoteLiteral(request.Options.Recommend.Uid),
 			utils.InClause("and c.uid not in", append(request.Options.SkipUids, request.Options.Recommend.Uid)),
 			utils.InClause("and c.type_id in", core.ContentTypesToContentIds(contentTypes)),
 			request.MoreItems,
@@ -1016,8 +1017,8 @@ func ContentUnitsSqlGen(filters []core.SuggesterFilter, orderSelector core.Order
 				filtersFrom = append(filtersFrom, fmt.Sprintf(`,
 					(select t.id as tag_id, cu.created_at
 					 from content_units as cu, content_units_tags as cut, tags as t
-					 where t.id = cut.tag_id and cut.content_unit_id = cu.id and cu.uid = '%s') as same_tag
-				`, request.Options.Recommend.Uid))
+					 where t.id = cut.tag_id and cut.content_unit_id = cu.id and cu.uid = %s) as same_tag
+				`, pq.QuoteLiteral(request.Options.Recommend.Uid)))
 				filtersWhere = append(filtersWhere, `and
 					cu.id = cut.content_unit_id and
 					cut.tag_id = same_tag.tag_id
@@ -1027,16 +1028,16 @@ func ContentUnitsSqlGen(filters []core.SuggesterFilter, orderSelector core.Order
 				filtersFrom = append(filtersFrom, fmt.Sprintf(`,
 					(select ccu.collection_id as collection_id
 					 from content_units as cu, collections_content_units as ccu
-					 where cu.id = ccu.content_unit_id and cu.uid = '%s') as same_collection
-				`, request.Options.Recommend.Uid))
+					 where cu.id = ccu.content_unit_id and cu.uid = %s) as same_collection
+				`, pq.QuoteLiteral(request.Options.Recommend.Uid)))
 				filtersWhere = append(filtersWhere, "and c.id = same_collection.collection_id")
 			case core.SameSource:
 				addSourcesRelation()
 				filtersFrom = append(filtersFrom, fmt.Sprintf(`,
 					(select cus.source_id as source_id, cu.created_at
 					 from content_units as cu, content_units_sources as cus
-					 where cu.uid = '%s' and cus.content_unit_id = cu.id) as same_source
-				`, request.Options.Recommend.Uid))
+					 where cu.uid = %s and cus.content_unit_id = cu.id) as same_source
+				`, pq.QuoteLiteral(request.Options.Recommend.Uid)))
 				filtersWhere = append(filtersWhere, `and
 					cu.id = cus.content_unit_id and
 					cus.source_id = same_source.source_id
@@ -1049,8 +1050,8 @@ func ContentUnitsSqlGen(filters []core.SuggesterFilter, orderSelector core.Order
 			filtersFrom = append(filtersFrom, fmt.Sprintf(`,
 				(select cu.created_at, %s as date
 				 from content_units as cu
-				 where cu.uid = '%s') as d
-			`, DATE_FIELD, request.Options.Recommend.Uid))
+				 where cu.uid = %s) as d
+			`, DATE_FIELD, pq.QuoteLiteral(request.Options.Recommend.Uid)))
 			if orderSelector == core.Next {
 				filtersWhere = append(filtersWhere, "and (date > d.date or (date = d.date and cu.created_at > d.created_at))")
 			} else {
@@ -1147,8 +1148,8 @@ func CollectionsSqlGen(filters []core.SuggesterFilter, orderSelector core.OrderS
 					collections_content_units as ccu,
 					(select ccu.collection_id as collection_id
 					 from content_units as cu, collections_content_units as ccu
-					 where cu.id = ccu.content_unit_id and cu.uid = '%s') as same_collection
-				`, request.Options.Recommend.Uid))
+					 where cu.id = ccu.content_unit_id and cu.uid = %s) as same_collection
+				`, pq.QuoteLiteral(request.Options.Recommend.Uid)))
 				filtersWhere = append(filtersWhere, `and
 					c.id = same_collection.collection_id and
 					c.id = ccu.collection_id and

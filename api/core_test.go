@@ -482,15 +482,20 @@ func TestRecommendAfterCollectionDelete(t *testing.T) {
 	}
 }
 
-// Request values are data, never SQL: a quote in the recommended uid or a skip uid must not change the query.
+// Request values are data, never SQL: a quote in the recommended uid or a skip uid must not break the query of any
+// suggester that reads them.
 func TestRecommendQuotesInRequest(t *testing.T) {
-	const evil = "zz' or '1'='1"
-	for name, options := range map[string]map[string]interface{}{
-		"recommend uid": {"recommend": map[string]interface{}{"uid": evil}, "specs": []interface{}{map[string]interface{}{"name": "Default"}}},
-		"skip uids":     {"recommend": map[string]interface{}{"uid": "lesson11"}, "skip_uids": []string{evil}, "specs": []interface{}{map[string]interface{}{"name": "LastClipsSuggester"}}},
-	} {
+	for _, name := range []string{"Default", "LastClipsSameTagSuggester", "LastClipsSuggester", "LastCollectionSameSourceSuggester",
+		"LastCongressSameTagSuggester", "LastContentUnitsSameCollectionSuggester", "LastContentUnitsSuggester",
+		"LastLessonsSameTagSuggester", "LastLessonsSuggester", "LastProgramsSameTagSuggester", "LastProgramsSuggester",
+		"NextContentUnitsSameSourceSuggester", "PrevContentUnitsSameCollectionSuggester", "PrevContentUnitsSameSourceSuggester",
+		"RandomContentUnitsSameSourceSuggester", "ContentUnitCollectionSuggester", "NewContentUnitsSuggester", "NewCollectionsSuggester"} {
 		t.Run(name, func(t *testing.T) {
-			options["languages"] = []string{"he"}
+			spec := map[string]interface{}{"name": name}
+			if strings.HasSuffix(name, "SameSourceSuggester") && !strings.HasPrefix(name, "Random") { // These take content types.
+				spec["args"] = []string{"LESSON_PART"}
+			}
+			options := map[string]interface{}{"recommend": map[string]interface{}{"uid": "x'"}, "skip_uids": []string{"y'"}, "languages": []string{"he"}, "specs": []interface{}{spec}}
 			if code := post(t, "/recommend", map[string]interface{}{"more_items": 12, "options": options}, &MoreResponse{}); code != http.StatusOK {
 				t.Fatalf("status %d", code)
 			}
