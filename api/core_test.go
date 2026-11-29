@@ -442,6 +442,17 @@ func TestFeedMobileNamespacesAndPaging(t *testing.T) {
 	}
 }
 
+// Clients may send back items with no or a wrong original_order: they only count as seen, never a 500.
+func TestFeedBadOriginalOrder(t *testing.T) {
+	feed := []map[string]interface{}{{"uid": "lesson12"}, {"uid": "lesson21", "original_order": []int64{-1}}, {"uid": "chaptr11", "original_order": []int64{99, 99}}}
+	for _, ns := range []string{"", "kmedia-app-1", "kmedia-app-1.31", "kmedia-app-1.4", "kmedia-app-1.84"} {
+		req := map[string]interface{}{"namespace": ns, "more_items": 10, "current_feed": feed, "options": map[string]interface{}{"languages": []string{"he"}}}
+		if code := post(t, "/feed", req, nil); code != http.StatusOK {
+			t.Errorf("ns=%s: status %d", ns, code)
+		}
+	}
+}
+
 // /views (site, archive-backend), /uniqueviews, /watchingnow (site): one count per uid, in order, 0 if unknown.
 func TestViewsAndWatchingNow(t *testing.T) {
 	req := map[string]interface{}{"uids": []string{"lesson11", "lesson12", "chaptr11", "clipunt1", "zzzzzzzz"}}

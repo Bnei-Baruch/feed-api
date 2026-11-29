@@ -6,6 +6,8 @@ import (
 
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
+
+	"github.com/Bnei-Baruch/feed-api/utils"
 )
 
 // Sort items by date and then by create at time.
@@ -111,9 +113,7 @@ func (suggester *SortSuggester) More(request MoreRequest) ([]ContentItem, error)
 	}
 	request.CurrentFeed = keepOrdered(request.CurrentFeed, 1, len(suggester.suggesters))
 	for _, ci := range request.CurrentFeed {
-		if ci.OriginalOrder[0] > maxOriginalOrder {
-			maxOriginalOrder = ci.OriginalOrder[0]
-		}
+		maxOriginalOrder = utils.MaxInt64(maxOriginalOrder, ci.OriginalOrder[0])
 	}
 	allCurrentItems := suggester.Split(Unsort(request.CurrentFeed))
 	moreItems := []ContentItem(nil)
