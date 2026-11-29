@@ -452,3 +452,32 @@ func TestViewsAndWatchingNow(t *testing.T) {
 		})
 	}
 }
+
+// After a collection is deleted, its units must not keep it: the "new" variant's VIDEO_PROGRAM filter looked it up
+// in CollectionsInfo, found nothing and answered 500.
+func TestRecommendAfterCollectionDelete(t *testing.T) {
+	exec := func(q string) {
+		t.Helper()
+		if _, err := testMDB.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() {
+		exec(`DELETE FROM collections_content_units WHERE collection_id = (SELECT id FROM collections WHERE uid = 'delcol01');
+			DELETE FROM collections WHERE uid = 'delcol01'; DELETE FROM files WHERE uid = 'delfil01'; DELETE FROM content_units WHERE uid = 'delunt01'`)
+		refreshAll()
+	}()
+	exec(`INSERT INTO collections (uid, type_id, published, properties) VALUES ('delcol01', (SELECT id FROM content_types WHERE name = 'VIDEO_PROGRAM'), true, '{"default_language": "he"}');
+		INSERT INTO content_units (uid, type_id, published, secure, properties) VALUES ('delunt01', (SELECT id FROM content_types WHERE name = 'VIDEO_PROGRAM_CHAPTER'), true, 0, jsonb_build_object('film_date', now()::date::text, 'original_language', 'he'));
+		INSERT INTO collections_content_units (collection_id, content_unit_id, name, position) SELECT c.id, cu.id, '1', 1 FROM collections c, content_units cu WHERE c.uid = 'delcol01' AND cu.uid = 'delunt01';
+		INSERT INTO files (uid, name, size, type, sub_type, mime_type, content_unit_id, language, published) SELECT 'delfil01', 'delunt01_he.mp4', 1, 'video', '', 'video/mp4', id, 'he', true FROM content_units WHERE uid = 'delunt01'`)
+	refreshAll()
+	// What COLLECTION_DELETE leaves in MDB.
+	exec(`DELETE FROM collections_content_units WHERE collection_id = (SELECT id FROM collections WHERE uid = 'delcol01');
+		DELETE FROM collections WHERE uid = 'delcol01'`)
+	refreshAll()
+	c := cases(t)[0]
+	if code := post(t, "/recommend", recommendRequest(c, siteSpecs(c, "new"), []string{"he"}, nil), &MoreResponse{}); code != http.StatusOK {
+		t.Fatalf("status %d", code)
+	}
+}
