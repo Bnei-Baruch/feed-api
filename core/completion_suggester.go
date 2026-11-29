@@ -66,11 +66,13 @@ func (suggester *CompletionSuggester) UnmarshalSpec(suggesterContext SuggesterCo
 func (suggester *CompletionSuggester) More(request MoreRequest) ([]ContentItem, error) {
 	allItems := make([][]ContentItem, len(suggester.suggesters))
 	for i := range request.CurrentFeed {
-		order := request.CurrentFeed[i].OriginalOrder[0]
-		request.CurrentFeed[i].OriginalOrder = request.CurrentFeed[i].OriginalOrder[1:]
-		allItems[order] = append(allItems[order], request.CurrentFeed[i])
 		// Skip uids from other suggesters from previous requests (e.g., from current feed)
 		request.Options.SkipUids = append(request.Options.SkipUids, request.CurrentFeed[i].UID)
+	}
+	for _, ci := range KeepOrdered(request.CurrentFeed, 0, len(suggester.suggesters)) {
+		order := ci.OriginalOrder[0]
+		ci.OriginalOrder = ci.OriginalOrder[1:]
+		allItems[order] = append(allItems[order], ci)
 	}
 	suggestedSize := 0
 	for i, s := range suggester.suggesters {

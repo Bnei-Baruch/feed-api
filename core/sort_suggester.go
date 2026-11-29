@@ -106,12 +106,14 @@ func (suggester *SortSuggester) Split(contentItems []ContentItem) [][]ContentIte
 func (suggester *SortSuggester) More(request MoreRequest) ([]ContentItem, error) {
 	maxOriginalOrder := int64(0)
 	for i := range request.CurrentFeed {
-		sortOrder := request.CurrentFeed[i].OriginalOrder[0]
-		if maxOriginalOrder < sortOrder {
-			maxOriginalOrder = sortOrder
-		}
 		// Skip uids from other suggesters from previous requests (e.g., from current feed)
 		request.Options.SkipUids = append(request.Options.SkipUids, request.CurrentFeed[i].UID)
+	}
+	request.CurrentFeed = KeepOrdered(request.CurrentFeed, 1, len(suggester.suggesters))
+	for i := range request.CurrentFeed {
+		if sortOrder := request.CurrentFeed[i].OriginalOrder[0]; maxOriginalOrder < sortOrder {
+			maxOriginalOrder = sortOrder
+		}
 	}
 	allCurrentItems := suggester.Split(Unsort(request.CurrentFeed))
 	moreItems := []ContentItem(nil)

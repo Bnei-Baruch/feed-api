@@ -411,14 +411,18 @@ func TestFeedMobileNamespacesAndPaging(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				feed := []core.ContentItem(nil)
 				seen := map[string]bool{}
-				for page := 0; page < 2; page++ {
+				// Small pages until the feed ends: its sources run out on different pages.
+				for page := 0; page < 10; page++ {
 					resp := MoreResponse{}
-					req := map[string]interface{}{"namespace": ns, "more_items": 10, "current_feed": feed, "options": map[string]interface{}{"languages": languages}}
+					req := map[string]interface{}{"namespace": ns, "more_items": 3, "current_feed": feed, "options": map[string]interface{}{"languages": languages}}
 					if code := post(t, "/feed", req, &resp); code != http.StatusOK {
 						t.Fatalf("page %d: status %d", page, code)
 					}
 					if len(resp.Feed) == 0 {
-						t.Fatalf("page %d: empty", page)
+						if page < 2 {
+							t.Fatalf("page %d: empty", page)
+						}
+						break
 					}
 					for i, ci := range resp.Feed {
 						if ci.FeedOrder != int64(len(feed)+i) {

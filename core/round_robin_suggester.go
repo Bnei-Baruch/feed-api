@@ -74,6 +74,19 @@ func SplitContentItems(contentItems []ContentItem, numLists int) [][]ContentItem
 	return currentFeeds
 }
 
+// KeepOrdered drops current feed items that carry no order for this suggester (n sub suggesters, order at
+// OriginalOrder[at]): RoundRobinSuggester splits the current feed by position, so once one of its suggesters runs
+// out, items of another one (e.g. blog posts, with no order) reach it.
+func KeepOrdered(items []ContentItem, at, n int) []ContentItem {
+	ret := []ContentItem(nil)
+	for _, ci := range items {
+		if len(ci.OriginalOrder) > at && ci.OriginalOrder[at] >= 0 && ci.OriginalOrder[at] < int64(n) {
+			ret = append(ret, ci)
+		}
+	}
+	return ret
+}
+
 func (suggester *RoundRobinSuggester) More(request MoreRequest) ([]ContentItem, error) {
 	allItems := [][]ContentItem(nil)
 	currentFeeds := SplitContentItems(request.CurrentFeed, len(suggester.Suggesters))
