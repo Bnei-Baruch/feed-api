@@ -486,22 +486,23 @@ func TestRecommendAfterCollectionDelete(t *testing.T) {
 // break the query of any suggester that reads them.
 func TestRecommendQuotesInRequest(t *testing.T) {
 	specs := []map[string]interface{}{
+		{"name": "Default"}, {"name": "LastClipsSameTagSuggester"}, {"name": "LastClipsSuggester"},
+		{"name": "LastCongressSameTagSuggester"}, {"name": "LastContentUnitsSameCollectionSuggester"}, {"name": "LastContentUnitsSuggester"},
+		{"name": "LastLessonsSameTagSuggester"}, {"name": "LastLessonsSuggester"}, {"name": "LastProgramsSameTagSuggester"},
+		{"name": "LastProgramsSuggester"}, {"name": "PrevContentUnitsSameCollectionSuggester"}, {"name": "RandomContentUnitsSameSourceSuggester"},
+		{"name": "ContentUnitCollectionSuggester"}, {"name": "NewContentUnitsSuggester"}, {"name": "NewCollectionsSuggester"},
+		{"name": "DataCollectionsSuggester"}, {"name": "CollectionSuggester", "args": []string{"LESSONS_SERIES"}},
+		{"name": "LastCollectionSameSourceSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "NextContentUnitsSameSourceSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "PrevContentUnitsSameSourceSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "ContentUnitsSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "ContentTypesSameTagSuggester", "args": []string{"LESSON_PART"}},
+		{"name": "ContentTypeSuggester", "args": []string{"*"}, "specs": []interface{}{map[string]interface{}{"name": "LastLessonsSuggester"}}},
+		{"name": "RandomContentTypesSuggester", "args": []string{"LESSON_PART"}, "second_args": []string{"t'"}},
 		{"name": "NewContentUnitsSuggester", "order_selector": 1, "filters": []map[string]interface{}{
 			{"filter_selector": 2, "args": []string{"t'"}}, {"filter_selector": 3, "args": []string{"s'"}}, {"filter_selector": 4, "args": []string{"c'"}},
 			{"filter_selector": 5}, {"filter_selector": 6}, {"filter_selector": 7}}},
 		{"name": "NewCollectionsSuggester", "filters": []map[string]interface{}{{"filter_selector": 4, "args": []string{"c'"}}, {"filter_selector": 7}}},
-		{"name": "RandomContentTypesSuggester", "args": []string{"LESSON_PART"}, "second_args": []string{"t'"}},
-	}
-	for _, name := range []string{"Default", "LastClipsSameTagSuggester", "LastClipsSuggester", "LastCollectionSameSourceSuggester",
-		"LastCongressSameTagSuggester", "LastContentUnitsSameCollectionSuggester", "LastContentUnitsSuggester",
-		"LastLessonsSameTagSuggester", "LastLessonsSuggester", "LastProgramsSameTagSuggester", "LastProgramsSuggester",
-		"NextContentUnitsSameSourceSuggester", "PrevContentUnitsSameCollectionSuggester", "PrevContentUnitsSameSourceSuggester",
-		"RandomContentUnitsSameSourceSuggester", "ContentUnitCollectionSuggester", "NewContentUnitsSuggester", "NewCollectionsSuggester"} {
-		spec := map[string]interface{}{"name": name}
-		if strings.HasSuffix(name, "SameSourceSuggester") && !strings.HasPrefix(name, "Random") { // These take content types.
-			spec["args"] = []string{"LESSON_PART"}
-		}
-		specs = append(specs, spec)
 	}
 	for _, spec := range specs {
 		t.Run(spec["name"].(string), func(t *testing.T) {
