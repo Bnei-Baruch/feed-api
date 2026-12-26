@@ -9,7 +9,6 @@ import (
 	"github.com/nats-io/stan.go"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
-
 )
 
 var (
