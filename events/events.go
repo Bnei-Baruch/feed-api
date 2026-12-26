@@ -10,7 +10,6 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 
-	"github.com/Bnei-Baruch/feed-api/utils"
 )
 
 var (
@@ -57,19 +56,13 @@ func RunListener() func() {
 	var sc stan.Conn
 	closed := false
 	var connect func() error
+	var retry func()
 	connect = func() error {
 		conn, err := stan.Connect(natsClusterID, natsClientID, stan.NatsURL(natsURL),
 			stan.Pings(10, 6), // Connection is lost after ~1 minute without nats.
 			stan.SetConnectionLostHandler(func(_ stan.Conn, reason error) {
 				log.Errorf("Nats connection lost: %v. Reconnecting.", reason)
-				for err := connect(); err != nil; err = connect() {
-					log.Errorf("Nats reconnect failed: %v", err)
-					time.Sleep(10 * time.Second)
-				}
-				log.Info("Nats reconnected.")
-				eventsMutex.Lock()
-				resyncNeeded = true
-				eventsMutex.Unlock()
+				retry()
 			}))
 		if err != nil {
 			return err
@@ -88,13 +81,29 @@ func RunListener() func() {
 		sc = conn
 		return nil
 	}
-	utils.Must(connect())
+	retry = func() {
+		for err := connect(); err != nil; err = connect() {
+			log.Errorf("Nats connect failed: %v", err)
+			time.Sleep(10 * time.Second)
+		}
+		log.Info("Nats connected.")
+		eventsMutex.Lock()
+		resyncNeeded = true
+		eventsMutex.Unlock()
+	}
+	// Nats being down must not take the API down: keep trying in the background.
+	if err := connect(); err != nil {
+		log.Errorf("Nats connect failed: %v", err)
+		go retry()
+	}
 
 	return func() {
 		scMutex.Lock()
 		defer scMutex.Unlock()
 		closed = true
-		sc.Close()
+		if sc != nil {
+			sc.Close()
+		}
 	}
 }
 
